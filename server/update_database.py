@@ -49,8 +49,7 @@ def refresh_menu(database_url, api_key, day=None, session=requests):
                 menu[hall][meal].setdefault(station, []).append(name)
                 items.append((name, hall, meal, station))
 
-    if not items:
-        raise ValueError("Dining API returned no menu items; keeping existing snapshot")
+    # A complete day of unserved meals is a valid all-closed snapshot.
 
     conn = psycopg2.connect(database_url)
     try:
@@ -74,6 +73,7 @@ def refresh_menu(database_url, api_key, day=None, session=requests):
             )
     finally:
         conn.close()
+    print(f"Saved {day} menu with {len(items)} items.")
 
 
 if __name__ == "__main__":

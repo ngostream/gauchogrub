@@ -2,9 +2,11 @@ import { Link } from "react-router-dom";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import CardMedia from "@mui/material/CardMedia";
+import { normalizeHallName } from "../utils/hallNames.js";
+import { isHallClosed } from "../utils/menu.js";
 import "../App.css";
 
-export default function HallCard({ hN }) {
+export default function HallCard({ hN, menu }) {
   let image = "";
   let title = "";
 
@@ -59,6 +61,9 @@ export default function HallCard({ hN }) {
         >
           {title}
         </h5>
+        {isHallClosed(menu, normalizeHallName(hN)) && (
+          <div className="text-center mt-1">Closed today</div>
+        )}
       </CardContent>
       </Card>
     </Link>

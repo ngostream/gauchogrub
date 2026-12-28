@@ -61,12 +61,6 @@ def menu():
     with database_connection() as conn, conn.cursor() as cursor:
         cursor.execute("SELECT data FROM Daily_Menu WHERE date = %s", (today,))
         row = cursor.fetchone()
-        if not row:
-            cursor.execute(
-                "SELECT data FROM Daily_Menu WHERE date < %s ORDER BY date DESC LIMIT 1",
-                (today,),
-            )
-            row = cursor.fetchone()
 
     if row:
         return Response(row[0], mimetype="application/json")

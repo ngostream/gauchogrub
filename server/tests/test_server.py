@@ -77,16 +77,8 @@ class ServerRouteTests(unittest.TestCase):
         self.conn.__exit__.assert_called_once()
         self.pool.putconn.assert_called_once_with(self.conn)
 
-    def test_menu_falls_back_to_latest_available_day(self):
+    def test_menu_does_not_serve_stale_data_when_today_is_missing(self):
         self.cursor.fetchone.side_effect = [None, ('{"Portola": {}}',)]
-        response = self.client.get("/")
-        self.assertEqual(response.json, {"Portola": {}})
-        self.assertEqual(self.cursor.execute.call_count, 2)
-        self.assertIn("ORDER BY date DESC", self.cursor.execute.call_args.args[0])
-        self.pool.putconn.assert_called_once_with(self.conn)
-
-    def test_menu_returns_404_when_empty(self):
-        self.cursor.fetchone.side_effect = [None, None]
         response = self.client.get("/")
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json, {"error": "No data found"})

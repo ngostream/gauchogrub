@@ -115,7 +115,7 @@ class PostgresIntegrationTests(unittest.TestCase):
                 cursor.execute("INSERT INTO Daily_Menu (date, data) VALUES (%s, %s)", (today, json.dumps(menu)))
         self.assertEqual(self.client.get("/").json, menu)
 
-    def test_menu_uses_latest_previous_day(self):
+    def test_menu_does_not_use_previous_day(self):
         today = datetime.datetime.now(ZoneInfo("America/Los_Angeles")).date()
         menu = {"Ortega": {"Dinner": {"Grill": ["Tacos"]}}}
         with closing(psycopg2.connect(self.test_dsn)) as connection, connection:
@@ -124,7 +124,7 @@ class PostgresIntegrationTests(unittest.TestCase):
                     "INSERT INTO Daily_Menu (date, data) VALUES (%s, %s)",
                     (today - datetime.timedelta(days=1), json.dumps(menu)),
                 )
-        self.assertEqual(self.client.get("/").json, menu)
+        self.assertEqual(self.client.get("/").status_code, 404)
 
 
 if __name__ == "__main__":

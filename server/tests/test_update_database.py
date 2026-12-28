@@ -65,10 +65,29 @@ class DatabaseUpdateTests(unittest.TestCase):
             self.refresh()
         self.cursor.execute.assert_not_called()
 
-    def test_empty_response_preserves_existing_snapshot(self):
+    def test_closed_day_saves_empty_meals_for_every_hall(self):
+        self.session.get.side_effect = None
+        for status in (200, 404):
+            with self.subTest(status=status):
+                self.cursor.reset_mock()
+                self.session.reset_mock()
+                self.session.get.return_value.status_code = status
+                self.session.get.return_value.json.return_value = []
+                self.refresh()
+                self.assertEqual(self.session.get.call_count, 16)
+                daily, cleanup = self.cursor.execute.call_args_list
+                self.assertIn("INSERT INTO Daily_Menu", daily.args[0])
+                self.assertEqual(daily.args[1][0], self.day)
+                self.assertEqual(json.loads(daily.args[1][1]), {
+                    hall: {meal: {} for meal in updater.MEALS}
+                    for hall in updater.DINING_HALLS
+                })
+                self.assertIn("DELETE FROM Daily_Menu", cleanup.args[0])
+
+    def test_malformed_response_preserves_existing_snapshot(self):
         self.session.get.side_effect = None
         self.session.get.return_value.status_code = 200
-        self.session.get.return_value.json.return_value = []
+        self.session.get.return_value.json.return_value = {}
         with self.assertRaises(ValueError):
             self.refresh()
         self.cursor.execute.assert_not_called()

@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '0 10 * * *'  # Runs every day at 10am UTC
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['server/update_database.py']
+
+permissions:
+  contents: read
 
 jobs:
   update-menu:
@@ -11,19 +17,21 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v2
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.13'
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r server/requirements.txt
 
-      # Run the Python script
+      - name: Test menu refresh
+        run: python -m unittest discover -s server/tests -p test_update_database.py
+
       - name: Run update_database.py
         env:
           API_KEY: ${{ secrets.API_KEY }}

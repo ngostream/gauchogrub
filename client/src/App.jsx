@@ -65,7 +65,7 @@ if (loading) {
 if (loadError) {
   return (
     <main style={{ textAlign: 'center', marginTop: '25vh' }}>
-      <p>Could not load the dining menu. Please try again.</p>
+      <p>Today's menu is unavailable. Please try again later.</p>
       <button type="button" onClick={() => {
         setLoading(true);
         setSlowLoading(false);
@@ -80,7 +80,7 @@ if (loadError) {
       <div style={{ flex: 1 }}>
         <Router>
           <Routes>
-            <Route path = "/" element = {<DisplayHalls/>}/>
+            <Route path = "/" element = {<DisplayHalls menu={data}/>}/>
             <Route path = "/about" element = {<About />}/>
             <Route path = "/:hN" element = {<DisplayMenu dict = {data}/>}/>
             <Route path = "/:hN/:foodItem" element = {<FoodReview/>} />
