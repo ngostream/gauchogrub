@@ -107,6 +107,32 @@ class PostgresIntegrationTests(unittest.TestCase):
                 cursor.execute("SELECT COUNT(*) FROM Reviews")
                 self.assertEqual(cursor.fetchone()[0], 0)
 
+    def test_menu_rollover_and_morning_refresh(self):
+        updater = load_module("gauchogrub_updater", SERVER_DIR / "update_database.py")
+        today = datetime.datetime.now(ZoneInfo("America/Los_Angeles")).date()
+        one_day = datetime.timedelta(days=1)
+        with closing(psycopg2.connect(self.test_dsn)) as connection, connection:
+            with connection.cursor() as cursor:
+                cursor.execute("INSERT INTO Daily_Menu (date, data) VALUES (%s, '{}')",
+                               (today + 2 * one_day,))
+
+        def menu_for_day(session, date, hall, meal, key):
+            if date == today.isoformat() and hall == "Carrillo" and meal == "Lunch":
+                return [{"name": "Pizza"}]
+            return []
+
+        with patch.object(updater, "get_menu_data", side_effect=menu_for_day):
+            updater.refresh_menu(self.test_dsn, "test-key", today - one_day)
+        self.assertEqual(self.client.get("/").json["Carrillo"]["Lunch"], {"General": ["Pizza"]})
+
+        with patch.object(updater, "get_menu_data", return_value=[]):
+            updater.refresh_menu(self.test_dsn, "test-key", today)
+        self.assertEqual(self.client.get("/").json["Carrillo"]["Lunch"], {})
+        with closing(psycopg2.connect(self.test_dsn)) as connection, connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT date FROM Daily_Menu ORDER BY date")
+                self.assertEqual(cursor.fetchall(), [(today,), (today + one_day,)])
+
     def test_menu_returns_todays_saved_json(self):
         today = datetime.datetime.now(ZoneInfo("America/Los_Angeles")).date()
         menu = {"Carrillo": {"Lunch": {"Grill": ["Pizza"]}}}

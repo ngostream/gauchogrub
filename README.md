@@ -38,7 +38,7 @@ Gaucho Grub is a full-stack web application that allows UCSB students to view re
 **Deployment**:
 - Frontend and backend: Vercel (separate projects rooted at `client/` and `server/`)
 - Database: Supabase PostgreSQL
-- Automation: GitHub Actions (runs nightly data pulls)
+- Automation: GitHub Actions (refreshes menus twice daily)
 
 **Package Managers**:
 - pip (Python)
@@ -104,13 +104,13 @@ Stores pre-fetched UCSB Dining API data to reduce request latency.
 | React frontend | Vercel (`client/` project root) | Serves the website and calls the Flask API using `VITE_API_BASE_URL`. |
 | Flask backend | Vercel (`server/` project root) | Serves menus, reviews, and ratings. Connects to Supabase using `DATABASE_URL`. |
 | PostgreSQL database | Supabase | Stores menu items, reviews, ratings, and the daily menu cache. |
-| Menu refresh | GitHub Actions | Runs `server/update_database.py` daily at 10:00 UTC to fetch UCSB Dining data and update Supabase. |
+| Menu refresh | GitHub Actions | Runs `server/update_database.py` at 00:17 and 10:17 UTC to fetch UCSB Dining data and update Supabase. |
 
 Pull requests and pushes to `main` run backend tests, frontend tests, lint, and build in GitHub Actions. Vercel handles frontend and backend deployments separately from this CI workflow.
 
 The frontend build needs `VITE_API_BASE_URL` set to the Vercel backend URL. The backend needs `DATABASE_URL` for Supabase PostgreSQL and `API_KEY` for the UCSB Dining API. The scheduled refresh workflow reads `DATABASE_URL` and `API_KEY` from GitHub Actions secrets. Keep their values out of the repository.
 
-Before first deployment to a new database, run `python server/database_setup.py` with `DATABASE_URL` set. Then run `python server/update_database.py` with both `DATABASE_URL` and `API_KEY` set to populate the first menu. Schema creation is a manual bootstrap step; the nightly refresh only inserts data. A failed or empty UCSB response now leaves the previous daily snapshot intact and causes the scheduled job to fail visibly.
+Before first deployment to a new database, run `python server/database_setup.py` with `DATABASE_URL` set. Then run `python server/update_database.py` with both `DATABASE_URL` and `API_KEY` set to populate the first menu. Each run refreshes today and tomorrow in Pacific time and removes daily snapshots outside those two dates. The API serves only today's snapshot. Empty lists and missing meals (404) count as no service. Other request failures leave that day's snapshot intact and fail the job. Today's update commits before tomorrow's fetch starts.
 
 Reviews are anonymous. The server suppresses identical comments on the same item for 10 seconds; there is no user identity or one-review-per-user enforcement. For a future public launch, consider account-backed rate limits and moderation.
 

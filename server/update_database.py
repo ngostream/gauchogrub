@@ -1,4 +1,4 @@
-"""Refresh the daily menu snapshot from the UCSB Dining API."""
+"""Refresh today’s and tomorrow’s menu snapshots from the UCSB Dining API."""
 
 import datetime
 import json
@@ -35,7 +35,14 @@ def get_menu_data(session, day, hall, meal, api_key):
 def refresh_menu(database_url, api_key, day=None, session=requests):
     if not database_url or not api_key:
         raise ValueError("DATABASE_URL and API_KEY are required")
-    day = day or datetime.datetime.now(ZoneInfo("America/Los_Angeles")).date()
+    today = day or datetime.datetime.now(ZoneInfo("America/Los_Angeles")).date()
+    tomorrow = today + datetime.timedelta(days=1)
+    # Commit today first so a failure fetching tomorrow cannot undo this refresh.
+    for target in (today, tomorrow):
+        _refresh_day(database_url, api_key, target, session, today, tomorrow)
+
+
+def _refresh_day(database_url, api_key, day, session, today, tomorrow):
     menu = OrderedDict(
         (hall, OrderedDict((meal, OrderedDict()) for meal in MEALS))
         for hall in DINING_HALLS
@@ -50,7 +57,6 @@ def refresh_menu(database_url, api_key, day=None, session=requests):
                 items.append((name, hall, meal, station))
 
     # A complete day of unserved meals is a valid all-closed snapshot.
-
     conn = psycopg2.connect(database_url)
     try:
         with conn, conn.cursor() as cursor:
@@ -67,10 +73,11 @@ def refresh_menu(database_url, api_key, day=None, session=requests):
                    SET data = EXCLUDED.data, last_updated = CURRENT_TIMESTAMP""",
                 (day, json.dumps(menu)),
             )
-            cursor.execute(
-                "DELETE FROM Daily_Menu WHERE date < %s",
-                (day - datetime.timedelta(days=2),),
-            )
+            if day == today:
+                cursor.execute(
+                    "DELETE FROM Daily_Menu WHERE date NOT IN (%s, %s)",
+                    (today, tomorrow),
+                )
     finally:
         conn.close()
     print(f"Saved {day} menu with {len(items)} items.")
